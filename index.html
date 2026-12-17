@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0650: Final Coordinates</title>
+  <link rel="icon" type="image/svg+xml" href="assets/compass-emblem.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- TOP HUD -->
+    <header id="top-hud" class="hud-bar">
+      <div class="hud-brand">
+        <img src="assets/compass-emblem.svg" alt="G0650 Emblem" class="brand-icon" />
+        <div class="brand-text">
+          <span class="game-title">G0650 â€“ Final Coordinates</span>
+          <span id="hud-level-name" class="level-subtitle">Ready for Expedition</span>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" title="Current Level">
+          <span class="stat-label">LEVEL</span>
+          <span id="hud-level" class="stat-value">1 / 5</span>
+        </div>
+        <div class="stat-pill" title="Current Score">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill timer-pill" id="timer-pill" title="Time Remaining">
+          <span class="stat-label">TIME</span>
+          <span id="hud-timer" class="stat-value">02:00</span>
+        </div>
+        <div class="stat-pill" title="Collected Clues">
+          <span class="stat-label">CLUES</span>
+          <span id="hud-clues" class="stat-value">0 / 3</span>
+        </div>
+        <div class="stat-pill health-pill" title="Player Health">
+          <span class="stat-label">HEALTH</span>
+          <span id="hud-health" class="stat-value hearts-display">â™¥â™¥â™¥</span>
+        </div>
+      </div>
+    </header>
+
