@@ -91,3 +91,55 @@
             </div>
           </div>
 
+          <!-- 2. LEVEL SELECTION -->
+          <div id="screen-level-select" class="overlay-screen">
+            <div class="modal-card modal-wide">
+              <div class="modal-header">
+                <div>
+                  <span class="modal-eyebrow">EXPEDITION MAP</span>
+                  <h2>Select a Level</h2>
+                </div>
+                <div class="total-badge">Total Best: <strong id="select-total-score">0</strong></div>
+              </div>
+              <div id="level-grid" class="level-grid"></div>
+              <div class="modal-footer">
+                <button id="btn-select-back" class="btn btn-secondary">Return to Main Menu</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. LEVEL INTRODUCTION -->
+          <div id="screen-level-intro" class="overlay-screen">
+            <div class="modal-card">
+              <span id="intro-badge" class="modal-eyebrow">LEVEL 1 â€¢ VERY EASY</span>
+              <h2 id="intro-title">The First Clue</h2>
+              <p id="intro-desc" class="intro-description"></p>
+
+              <div class="intro-details">
+                <div class="detail-box">
+                  <span class="detail-label">Objective</span>
+                  <p id="intro-objective"></p>
+                </div>
+                <div class="detail-row">
+                  <div class="detail-mini">
+                    <span>Clues Required</span>
+                    <strong id="intro-clues">3</strong>
+                  </div>
+                  <div class="detail-mini">
+                    <span>Time Limit</span>
+                    <strong id="intro-time">02:00</strong>
+                  </div>
+                  <div class="detail-mini">
+                    <span>Health</span>
+                    <strong id="intro-health">3 â™¥</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="modal-footer">
+                <button id="btn-intro-menu" class="btn btn-secondary">Return to Main Menu</button>
+                <button id="btn-intro-start" class="btn btn-primary btn-lg">Continue</button>
+              </div>
+            </div>
+          </div>
+
