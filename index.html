@@ -204,3 +204,68 @@
             </div>
           </div>
 
+          <!-- 6. LEVEL COMPLETE -->
+          <div id="screen-level-complete" class="overlay-screen">
+            <div class="modal-card">
+              <span class="modal-eyebrow success-text">DESTINATION REACHED</span>
+              <h2 id="complete-title">Level 1 Complete!</h2>
+              <p id="complete-subtitle" class="modal-subtext">Final coordinates verified and destination reached.</p>
+
+              <div class="score-breakdown">
+                <div class="breakdown-row"><span>Clues &amp; Accuracy Score</span><strong id="bd-base">0</strong></div>
+                <div class="breakdown-row"><span>Level Completion Bonus</span><strong id="bd-clear">+300</strong></div>
+                <div class="breakdown-row"><span>Time Remaining Bonus</span><strong id="bd-time">+0</strong></div>
+                <div class="breakdown-row total-row"><span>Total Level Score</span><strong id="bd-total">0</strong></div>
+                <div class="breakdown-row best-row"><span>Level Best</span><strong id="bd-best">0</strong></div>
+              </div>
+
+              <div class="modal-footer">
+                <button id="btn-complete-menu" class="btn btn-secondary">Return to Main Menu</button>
+                <button id="btn-complete-restart" class="btn btn-secondary">Restart Level</button>
+                <button id="btn-complete-next" class="btn btn-primary btn-lg">Next Level</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. GAME OVER -->
+          <div id="screen-gameover" class="overlay-screen">
+            <div class="modal-card modal-compact">
+              <span class="modal-eyebrow danger-text">EXPEDITION FAILED</span>
+              <h2>Game Over</h2>
+              <p id="gameover-reason" class="modal-subtext">Time ran out before reaching the final coordinates.</p>
+              <div class="score-breakdown">
+                <div class="breakdown-row"><span>Level Reached</span><strong id="go-level">1</strong></div>
+                <div class="breakdown-row"><span>Current Score</span><strong id="go-score">0</strong></div>
+              </div>
+              <div class="modal-footer">
+                <button id="btn-gameover-menu" class="btn btn-secondary">Return to Main Menu</button>
+                <button id="btn-gameover-restart" class="btn btn-primary btn-lg">Restart Level</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 8. FINAL VICTORY -->
+          <div id="screen-victory" class="overlay-screen">
+            <div class="modal-card modal-wide">
+              <span class="modal-eyebrow gold-text">ALL 5 LEVELS CONQUERED</span>
+              <h2>Master of Final Coordinates!</h2>
+              <p class="modal-subtext">
+                You unlocked the Eternal Astrolabe inside the final treasure chamber and mastered every coordinate puzzle!
+              </p>
+
+              <div class="victory-total-banner">
+                <span>TOTAL CAMPAIGN SCORE</span>
+                <strong id="victory-total-score">0</strong>
+              </div>
+
+              <div id="victory-breakdown" class="victory-grid"></div>
+
+              <div class="modal-footer">
+                <button id="btn-victory-menu" class="btn btn-secondary">Return to Main Menu</button>
+                <button id="btn-victory-playagain" class="btn btn-primary btn-lg">Play Again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
