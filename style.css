@@ -142,3 +142,67 @@ html, body {
   to { box-shadow: 0 0 14px rgba(251, 113, 133, 0.45); }
 }
 
+/* WORKSPACE */
+#game-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  align-items: start;
+  flex: 1;
+}
+
+#arena-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.objective-banner {
+  background: linear-gradient(90deg, rgba(30, 45, 77, 0.95), rgba(23, 34, 59, 0.9));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.obj-tag {
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+#objective-text {
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.canvas-frame {
+  position: relative;
+  background: #0b1222;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  max-width: 740px;
+  height: auto;
+  aspect-ratio: 740 / 540;
+  cursor: crosshair;
+}
+
