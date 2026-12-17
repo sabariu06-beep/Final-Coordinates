@@ -1287,3 +1287,547 @@
     }
   }
 
+  // ============================================================================
+  // 8. CANVAS RENDERER
+  // ============================================================================
+
+  class CanvasRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.time = 0;
+      if (this.ctx && !this.ctx.roundRect) {
+        this.ctx.roundRect = function (x, y, w, h, r) {
+          const rad = Math.min(r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+          this.beginPath();
+          this.moveTo(x + rad, y);
+          this.arcTo(x + w, y, x + w, y + h, rad);
+          this.arcTo(x + w, y + h, x, y + h, rad);
+          this.arcTo(x, y + h, x, y, rad);
+          this.arcTo(x, y, x + w, y, rad);
+          this.closePath();
+          return this;
+        };
+      }
+    }
+
+    render(dt, state) {
+      this.time += dt;
+      const ctx = this.ctx;
+      const { level, grid, player, hazards, collectedClueIds, openGateSet, puzzleSolved, hoverTile, activeMarker, particles } = state;
+      const theme = THEMES[level.theme] || THEMES.grassland;
+
+      // Clear background
+      ctx.fillStyle = theme.bgOuter;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // Draw Grid Border & Coordinate Axes
+      this.drawCoordinateAxes(ctx, grid, player, hoverTile, theme);
+
+      // Draw Tiles
+      this.drawTiles(ctx, grid, theme, openGateSet, level);
+
+      // Draw Candidate Destinations (Level 4) or Single Destination
+      this.drawDestinations(ctx, grid, level, puzzleSolved);
+
+      // Draw Interactive Coordinate Markers
+      this.drawMarkers(ctx, grid, level.markers, activeMarker);
+
+      // Draw Clues
+      this.drawClues(ctx, grid, level.clues, collectedClueIds);
+
+      // Draw Hazards
+      this.drawHazards(ctx, grid, hazards);
+
+      // Draw Player
+      this.drawPlayer(ctx, player);
+
+      // Draw Hover Tile Highlight
+      if (hoverTile && grid.isInside(hoverTile.gx, hoverTile.gy)) {
+        const ts = grid.tileSize;
+        const hx = grid.offsetX + (hoverTile.gx - 1) * ts;
+        const hy = grid.offsetY + (hoverTile.gy - 1) * ts;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(hx + 1, hy + 1, ts - 2, ts - 2);
+        ctx.restore();
+      }
+
+      // Draw Active Marker Floating Tooltip on Canvas
+      if (activeMarker) {
+        this.drawMarkerTooltip(ctx, grid, activeMarker);
+      }
+
+      // Draw Particles & Floating Texts
+      particles.render(ctx);
+    }
+
+    drawCoordinateAxes(ctx, grid, player, hoverTile, theme) {
+      const pGrid = player.getGridPos();
+      ctx.save();
+      ctx.font = '700 12px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // X axis labels (top and bottom)
+      for (let gx = 1; gx <= grid.cols; gx++) {
+        const cx = grid.offsetX + (gx - 0.5) * grid.tileSize;
+        const isActive = gx === pGrid.gx || (hoverTile && hoverTile.gx === gx);
+        ctx.fillStyle = isActive ? '#38bdf8' : '#94a3b8';
+        ctx.fillText(String(gx), cx, grid.offsetY - 14);
+        ctx.fillText(String(gx), cx, grid.offsetY + grid.gridHeight + 14);
+      }
+
+      // Y axis labels (left and right)
+      for (let gy = 1; gy <= grid.rows; gy++) {
+        const cy = grid.offsetY + (gy - 0.5) * grid.tileSize;
+        const isActive = gy === pGrid.gy || (hoverTile && hoverTile.gy === gy);
+        ctx.fillStyle = isActive ? '#38bdf8' : '#94a3b8';
+        ctx.fillText(String(gy), grid.offsetX - 16, cy);
+        ctx.fillText(String(gy), grid.offsetX + grid.gridWidth + 16, cy);
+      }
+
+      // Axis corner tags
+      ctx.fillStyle = theme.accent;
+      ctx.font = '800 11px "Segoe UI", sans-serif';
+      ctx.fillText('Xâ†’', grid.offsetX - 16, grid.offsetY - 14);
+      ctx.fillText('Yâ†“', grid.offsetX - 16, grid.offsetY + grid.gridHeight + 14);
+
+      // Frame border around grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(grid.offsetX - 1, grid.offsetY - 1, grid.gridWidth + 2, grid.gridHeight + 2);
+      ctx.restore();
+    }
+
+    drawTiles(ctx, grid, theme, openGateSet, level) {
+      const ts = grid.tileSize;
+      for (let gy = 1; gy <= grid.rows; gy++) {
+        for (let gx = 1; gx <= grid.cols; gx++) {
+          const x = grid.offsetX + (gx - 1) * ts;
+          const y = grid.offsetY + (gy - 1) * ts;
+          const ch = grid.getTileChar(gx, gy);
+
+          // Floor base checkerboard
+          ctx.fillStyle = (gx + gy) % 2 === 0 ? theme.floorA : theme.floorB;
+          ctx.fillRect(x, y, ts, ts);
+
+          // Subtle environment decoration
+          if (ch !== '#' && (gx * 7 + gy * 13) % 11 === 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.04)';
+            ctx.beginPath();
+            ctx.arc(x + ts * 0.25, y + ts * 0.72, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Grid lines
+          ctx.strokeStyle = theme.gridLine;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, ts, ts);
+
+          if (ch === '#') {
+            this.drawWallTile(ctx, x, y, ts, theme, level.theme);
+          } else if (ch === 'G') {
+            const isOpen = openGateSet.has(`${gx},${gy}`);
+            this.drawGateTile(ctx, x, y, ts, isOpen);
+          }
+        }
+      }
+    }
+
+    drawWallTile(ctx, x, y, ts, theme, themeName) {
+      ctx.fillStyle = theme.wallFill;
+      ctx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
+
+      // Top bevel highlight
+      ctx.fillStyle = theme.wallTop;
+      ctx.fillRect(x + 3, y + 3, ts - 6, ts * 0.28);
+
+      // Theme detail
+      ctx.strokeStyle = theme.wallAccent;
+      ctx.lineWidth = 1.5;
+      if (themeName === 'forest') {
+        ctx.beginPath();
+        ctx.arc(x + ts / 2, y + ts / 2, ts * 0.34, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeRect(x + 4, y + 4, ts - 8, ts - 8);
+      }
+    }
+
+    drawGateTile(ctx, x, y, ts, isOpen) {
+      if (isOpen) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
+        ctx.fillRect(x + 2, y + 2, ts - 4, ts - 4);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(x + 4, y + 4, ts - 8, ts - 8);
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = '#3f2e1e';
+        ctx.fillRect(x + 1, y + 1, ts - 2, ts - 2);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5;
+        for (let i = 1; i <= 3; i++) {
+          const bx = x + (ts * i) / 4;
+          ctx.beginPath();
+          ctx.moveTo(bx, y + 4);
+          ctx.lineTo(bx, y + ts - 4);
+          ctx.stroke();
+        }
+        // Padlock core
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(x + ts / 2, y + ts / 2, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawDestinations(ctx, grid, level, puzzleSolved) {
+      const ts = grid.tileSize;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 4.5);
+
+      if (level.candidateDestinations && level.candidateDestinations.length > 0) {
+        for (const cand of level.candidateDestinations) {
+          const isTrue = cand.x === level.solution.x && cand.y === level.solution.y;
+          const c = grid.gridToPixelCenter(cand.x, cand.y);
+          if (puzzleSolved) {
+            if (isTrue) {
+              this.drawPortal(ctx, c.px, c.py, ts, true, pulse);
+            } else {
+              // Extinguished false destination
+              ctx.save();
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+              ctx.beginPath();
+              ctx.arc(c.px, c.py, ts * 0.34, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#ef4444';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(c.px - 9, c.py - 9);
+              ctx.lineTo(c.px + 9, c.py + 9);
+              ctx.moveTo(c.px + 9, c.py - 9);
+              ctx.lineTo(c.px - 9, c.py + 9);
+              ctx.stroke();
+              ctx.restore();
+            }
+          } else {
+            // Unsolved candidate seal
+            ctx.save();
+            ctx.strokeStyle = 'rgba(129, 140, 248, 0.85)';
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.22)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(c.px, c.py, ts * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#e0e7ff';
+            ctx.font = '700 10px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', c.px, c.py);
+            ctx.restore();
+          }
+        }
+      } else {
+        const c = grid.gridToPixelCenter(level.solution.x, level.solution.y);
+        this.drawPortal(ctx, c.px, c.py, ts, puzzleSolved, pulse);
+      }
+    }
+
+    drawPortal(ctx, px, py, ts, unlocked, pulse) {
+      ctx.save();
+      if (unlocked) {
+        // Radiant active destination portal
+        const rOuter = ts * (0.4 + pulse * 0.06);
+        const grad = ctx.createRadialGradient(px, py, 4, px, py, rOuter);
+        grad.addColorStop(0, '#fef08a');
+        grad.addColorStop(0.5, '#34d399');
+        grad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, rOuter, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(px, py, ts * 0.32, this.time * 2, this.time * 2 + Math.PI * 1.5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#052e16';
+        ctx.font = '800 10px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('GOAL', px, py);
+      } else {
+        // Locked destination seal
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(px, py, ts * 0.33, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 9px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SEALED', px, py);
+      }
+      ctx.restore();
+    }
+
+    drawMarkers(ctx, grid, markers, activeMarker) {
+      const ts = grid.tileSize;
+      for (const m of markers) {
+        const c = grid.gridToPixelCenter(m.x, m.y);
+        const isActive = activeMarker && activeMarker.x === m.x && activeMarker.y === m.y;
+
+        ctx.save();
+        // Pedestal base
+        ctx.fillStyle = m.isDecoy ? '#64748b' : '#0284c7';
+        ctx.strokeStyle = isActive ? '#fef08a' : '#bae6fd';
+        ctx.lineWidth = isActive ? 2.5 : 1.5;
+
+        const w = ts * 0.44;
+        const h = ts * 0.44;
+        ctx.beginPath();
+        ctx.roundRect(c.px - w / 2, c.py - h / 2, w, h, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('i', c.px, c.py);
+        ctx.restore();
+      }
+    }
+
+    drawClues(ctx, grid, clues, collectedClueIds) {
+      const ts = grid.tileSize;
+      clues.forEach((clue, idx) => {
+        if (collectedClueIds.has(clue.id)) return;
+        const c = grid.gridToPixelCenter(clue.x, clue.y);
+        const bob = Math.sin(this.time * 4 + idx) * 3.5;
+
+        ctx.save();
+        // Glow halo
+        const glow = ctx.createRadialGradient(c.px, c.py + bob, 2, c.px, c.py + bob, ts * 0.42);
+        glow.addColorStop(0, 'rgba(251, 191, 36, 0.75)');
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(c.px, c.py + bob, ts * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Diamond relic shape
+        const r = ts * 0.25;
+        ctx.translate(c.px, c.py + bob);
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.85, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r * 0.85, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Clue index number
+        ctx.fillStyle = '#451a03';
+        ctx.font = '800 11px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), 0, 1);
+        ctx.restore();
+      });
+    }
+
+    drawHazards(ctx, grid, hazards) {
+      const ts = grid.tileSize;
+      for (const h of hazards) {
+        if (h.type === 'trap') {
+          const half = ts * 0.38;
+          ctx.save();
+          if (h.state === 'safe') {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          } else if (h.state === 'warn') {
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+            ctx.strokeStyle = '#fbbf24';
+          } else {
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.65)';
+            ctx.strokeStyle = '#fda4af';
+          }
+          ctx.lineWidth = 2;
+          ctx.fillRect(h.px - half, h.py - half, half * 2, half * 2);
+          ctx.strokeRect(h.px - half, h.py - half, half * 2, half * 2);
+
+          if (h.state === 'active') {
+            // Draw spikes
+            ctx.fillStyle = '#ffe4e6';
+            for (const ox of [-half * 0.5, half * 0.5]) {
+              for (const oy of [-half * 0.5, half * 0.5]) {
+                ctx.beginPath();
+                ctx.arc(h.px + ox, h.py + oy, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.restore();
+        } else if (h.type === 'patrol' || h.type === 'vortex') {
+          ctx.save();
+          ctx.translate(h.px, h.py);
+          ctx.rotate(h.angle);
+
+          if (h.type === 'vortex') {
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.5;
+            for (let ring = 0.45; ring <= 1; ring += 0.27) {
+              ctx.beginPath();
+              ctx.arc(0, 0, h.pixelRadius * ring, 0, Math.PI * 1.45);
+              ctx.stroke();
+            }
+          } else {
+            const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, h.pixelRadius * 1.25);
+            grad.addColorStop(0, '#fecdd3');
+            grad.addColorStop(0.5, '#f43f5e');
+            grad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, h.pixelRadius * 1.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#881337';
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, h.pixelRadius * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (h.type === 'rotator') {
+          ctx.save();
+          const arms = h.arms || 2;
+          for (let a = 0; a < arms; a++) {
+            const ang = h.angle + (a * Math.PI * 2) / arms;
+            const ex = h.cxPx + Math.cos(ang) * h.lengthPx;
+            const ey = h.cyPx + Math.sin(ang) * h.lengthPx;
+
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(h.cxPx, h.cyPx);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(h.cxPx, h.cyPx);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#1e1b4b';
+          ctx.strokeStyle = '#fda4af';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(h.cxPx, h.cyPx, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    drawPlayer(ctx, player) {
+      // Blink while invulnerable
+      if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0) {
+        return;
+      }
+
+      const r = player.radius;
+      const bob = player.isMoving ? Math.sin(player.walkPhase) * 2.2 : 0;
+
+      ctx.save();
+      ctx.translate(player.x, player.y + bob);
+
+      // Shadow under explorer
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.8 - bob, r * 0.85, r * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotate slightly toward facing for cloak/lantern orientation
+      ctx.rotate(player.facing);
+
+      // Explorer backpack
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.95, -r * 0.55, r * 0.5, r * 1.1, 4);
+      ctx.fill();
+
+      // Explorer coat/shoulders
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Explorer hat / brim
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(r * 0.12, 0, r * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Compass lantern front dot
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(r * 0.78, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    drawMarkerTooltip(ctx, grid, marker) {
+      const c = grid.gridToPixelCenter(marker.x, marker.y);
+      ctx.save();
+      ctx.font = '600 11px "Segoe UI", sans-serif';
+      const label = `${marker.title} (${marker.x}, ${marker.y})`;
+      const w = Math.min(260, ctx.measureText(label).width + 18);
+      const bx = Math.max(12, Math.min(CANVAS_WIDTH - w - 12, c.px - w / 2));
+      const by = Math.max(12, c.py - grid.tileSize * 0.82 - 22);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = marker.isDecoy ? '#fbbf24' : '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx + w / 2, by + 12);
+      ctx.restore();
+    }
+  }
+
