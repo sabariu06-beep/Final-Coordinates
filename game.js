@@ -1151,3 +1151,139 @@
     }
   }
 
+  // ============================================================================
+  // 7. HAZARD MANAGER
+  // ============================================================================
+
+  class HazardManager {
+    constructor(level, grid) {
+      this.grid = grid;
+      this.elapsed = 0;
+      this.hazards = level.hazards.map((h) => this.initHazard(h));
+    }
+
+    initHazard(def) {
+      if (def.type === 'patrol' || def.type === 'vortex') {
+        const start = this.grid.gridToPixelCenter(def.waypoints[0].x, def.waypoints[0].y);
+        return {
+          ...def,
+          px: start.px,
+          py: start.py,
+          wpIndex: 0,
+          wpDir: 1,
+          angle: 0,
+          pixelRadius: (def.radius || 0.34) * this.grid.tileSize,
+        };
+      }
+      if (def.type === 'rotator') {
+        return {
+          ...def,
+          cxPx: this.grid.offsetX + (def.cx - 0.5) * this.grid.tileSize,
+          cyPx: this.grid.offsetY + (def.cy - 0.5) * this.grid.tileSize,
+          lengthPx: def.length * this.grid.tileSize,
+          angle: def.initialAngle || 0,
+        };
+      }
+      if (def.type === 'trap') {
+        const c = this.grid.gridToPixelCenter(def.x, def.y);
+        return {
+          ...def,
+          px: c.px,
+          py: c.py,
+          state: 'safe', // 'safe' | 'warn' | 'active'
+          stateRatio: 0,
+        };
+      }
+      return { ...def };
+    }
+
+    update(dt) {
+      this.elapsed += dt;
+      for (const h of this.hazards) {
+        if (h.type === 'patrol' || h.type === 'vortex') {
+          h.angle += dt * (h.type === 'vortex' ? 6.5 : 3.2);
+          const pts = h.waypoints;
+          const nextIdx = h.wpIndex + h.wpDir;
+          const targetWp = pts[nextIdx] || pts[0];
+          const target = this.grid.gridToPixelCenter(targetWp.x, targetWp.y);
+          const dx = target.px - h.px;
+          const dy = target.py - h.py;
+          const dist = Math.hypot(dx, dy);
+          const step = h.speed * this.grid.tileSize * dt;
+
+          if (dist <= step) {
+            h.px = target.px;
+            h.py = target.py;
+            if (pts.length === 2) {
+              h.wpIndex = nextIdx;
+              h.wpDir *= -1;
+            } else {
+              h.wpIndex = (h.wpIndex + 1) % pts.length;
+              h.wpDir = 1;
+            }
+          } else {
+            h.px += (dx / dist) * step;
+            h.py += (dy / dist) * step;
+          }
+        } else if (h.type === 'rotator') {
+          h.angle += h.omega * dt;
+        } else if (h.type === 'trap') {
+          const total = h.safeDur + h.warnDur + h.activeDur;
+          const t = (this.elapsed + (h.phaseOffset || 0)) % total;
+          if (t < h.safeDur) {
+            h.state = 'safe';
+            h.stateRatio = t / h.safeDur;
+          } else if (t < h.safeDur + h.warnDur) {
+            h.state = 'warn';
+            h.stateRatio = (t - h.safeDur) / h.warnDur;
+          } else {
+            h.state = 'active';
+            h.stateRatio = (t - h.safeDur - h.warnDur) / h.activeDur;
+          }
+        }
+      }
+    }
+
+    checkPlayerCollision(player) {
+      for (const h of this.hazards) {
+        if (h.type === 'patrol' || h.type === 'vortex') {
+          const d = Math.hypot(player.x - h.px, player.y - h.py);
+          if (d < player.radius + h.pixelRadius * 0.85) {
+            return h;
+          }
+        } else if (h.type === 'trap' && h.state === 'active') {
+          const half = this.grid.tileSize * 0.36;
+          const nearestX = Math.max(h.px - half, Math.min(player.x, h.px + half));
+          const nearestY = Math.max(h.py - half, Math.min(player.y, h.py + half));
+          const distSq = (player.x - nearestX) ** 2 + (player.y - nearestY) ** 2;
+          if (distSq < (player.radius * 0.85) ** 2) {
+            return h;
+          }
+        } else if (h.type === 'rotator') {
+          const arms = h.arms || 2;
+          for (let a = 0; a < arms; a++) {
+            const ang = h.angle + (a * Math.PI * 2) / arms;
+            const ex = h.cxPx + Math.cos(ang) * h.lengthPx;
+            const ey = h.cyPx + Math.sin(ang) * h.lengthPx;
+            const dist = this.pointToSegmentDist(player.x, player.y, h.cxPx, h.cyPx, ex, ey);
+            if (dist < player.radius * 0.85 + 5) {
+              return h;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    pointToSegmentDist(px, py, x1, y1, x2, y2) {
+      const vx = x2 - x1;
+      const vy = y2 - y1;
+      const lenSq = vx * vx + vy * vy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+      const projX = x1 + t * vx;
+      const projY = y1 + t * vy;
+      return Math.hypot(px - projX, py - projY);
+    }
+  }
+
