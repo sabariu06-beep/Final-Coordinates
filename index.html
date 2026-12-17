@@ -14,7 +14,7 @@
       <div class="hud-brand">
         <img src="assets/compass-emblem.svg" alt="G0650 Emblem" class="brand-icon" />
         <div class="brand-text">
-          <span class="game-title">G0650 â€“ Final Coordinates</span>
+          <span class="game-title">G0650 – Final Coordinates</span>
           <span id="hud-level-name" class="level-subtitle">Ready for Expedition</span>
         </div>
       </div>
@@ -38,7 +38,7 @@
         </div>
         <div class="stat-pill health-pill" title="Player Health">
           <span class="stat-label">HEALTH</span>
-          <span id="hud-health" class="stat-value hearts-display">â™¥â™¥â™¥</span>
+          <span id="hud-health" class="stat-value hearts-display">♥♥♥</span>
         </div>
       </div>
     </header>
@@ -59,7 +59,7 @@
           <!-- 1. MAIN MENU -->
           <div id="screen-menu" class="overlay-screen active">
             <div class="menu-card">
-              <div class="menu-badge">ADVENTURE PUZZLE â€¢ ID G0650</div>
+              <div class="menu-badge">ADVENTURE PUZZLE • ID G0650</div>
               <img src="assets/compass-emblem.svg" alt="Compass" class="menu-emblem" />
               <h1>FINAL COORDINATES</h1>
               <p class="menu-tagline">
@@ -111,7 +111,7 @@
           <!-- 3. LEVEL INTRODUCTION -->
           <div id="screen-level-intro" class="overlay-screen">
             <div class="modal-card">
-              <span id="intro-badge" class="modal-eyebrow">LEVEL 1 â€¢ VERY EASY</span>
+              <span id="intro-badge" class="modal-eyebrow">LEVEL 1 • VERY EASY</span>
               <h2 id="intro-title">The First Clue</h2>
               <p id="intro-desc" class="intro-description"></p>
 
@@ -131,7 +131,7 @@
                   </div>
                   <div class="detail-mini">
                     <span>Health</span>
-                    <strong id="intro-health">3 â™¥</strong>
+                    <strong id="intro-health">3 ♥</strong>
                   </div>
                 </div>
               </div>
@@ -179,7 +179,7 @@
                 <div class="coord-stepper">
                   <label for="modal-input-x">Final X</label>
                   <div class="stepper-row">
-                    <button type="button" class="step-btn" data-target="x" data-delta="-1">âˆ’</button>
+                    <button type="button" class="step-btn" data-target="x" data-delta="-1">−</button>
                     <input type="number" id="modal-input-x" min="1" max="14" value="1" />
                     <button type="button" class="step-btn" data-target="x" data-delta="1">+</button>
                   </div>
@@ -188,7 +188,7 @@
                 <div class="coord-stepper">
                   <label for="modal-input-y">Final Y</label>
                   <div class="stepper-row">
-                    <button type="button" class="step-btn" data-target="y" data-delta="-1">âˆ’</button>
+                    <button type="button" class="step-btn" data-target="y" data-delta="-1">−</button>
                     <input type="number" id="modal-input-y" min="1" max="10" value="1" />
                     <button type="button" class="step-btn" data-target="y" data-delta="1">+</button>
                   </div>
@@ -269,3 +269,102 @@
         </div>
       </section>
 
+      <!-- RIGHT SIDEBAR: COORDINATES, CLUES & SOLVER PANEL -->
+      <aside id="side-panel">
+        <!-- Player & Hover Coordinates -->
+        <div class="panel-card coords-card">
+          <div class="card-header">
+            <h3>Navigator Telemetry</h3>
+            <span id="puzzle-status-chip" class="status-chip locked">Searching Clues</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="telemetry-box">
+              <span class="tel-label">Player Position</span>
+              <strong id="tel-player-pos" class="tel-value">( –, – )</strong>
+            </div>
+            <div class="telemetry-box">
+              <span class="tel-label">Cursor / Tile</span>
+              <strong id="tel-hover-pos" class="tel-value">( –, – )</strong>
+            </div>
+          </div>
+          <div id="marker-readout" class="marker-readout">
+            Walk near glowing markers or click any grid tile to inspect coordinates.
+          </div>
+        </div>
+
+        <!-- Collected Clues -->
+        <div class="panel-card clues-card">
+          <div class="card-header">
+            <h3>Collected Clues</h3>
+            <span id="side-clue-count" class="clue-counter">0 / 3</span>
+          </div>
+          <div id="clue-slots" class="clue-slots"></div>
+          <div id="clue-list" class="clue-list">
+            <p class="empty-note">Explore the grid and walk over glowing relics to collect clues.</p>
+          </div>
+        </div>
+
+        <!-- Final Coordinate Input Panel -->
+        <div class="panel-card solver-card" id="solver-card">
+          <div class="card-header">
+            <h3>Final Coordinate Input</h3>
+            <button id="btn-open-decoder" class="btn-mini" title="Open Expanded Puzzle Console">Console</button>
+          </div>
+
+          <div id="solver-lock-notice" class="solver-notice">
+            Collect all clues to unlock coordinate verification.
+          </div>
+
+          <div id="side-attempts-row" class="side-attempts hidden">
+            Attempts left: <strong id="side-attempts-val">3</strong>
+          </div>
+
+          <form id="side-solver-form" class="solver-form" novalidate>
+            <div class="solver-inputs-row">
+              <div class="input-group">
+                <label for="side-input-x">X</label>
+                <div class="mini-stepper">
+                  <button type="button" class="side-step-btn" data-axis="x" data-delta="-1">−</button>
+                  <input type="number" id="side-input-x" min="1" max="14" value="1" />
+                  <button type="button" class="side-step-btn" data-axis="x" data-delta="1">+</button>
+                </div>
+              </div>
+              <div class="input-group">
+                <label for="side-input-y">Y</label>
+                <div class="mini-stepper">
+                  <button type="button" class="side-step-btn" data-axis="y" data-delta="-1">−</button>
+                  <input type="number" id="side-input-y" min="1" max="10" value="1" />
+                  <button type="button" class="side-step-btn" data-axis="y" data-delta="1">+</button>
+                </div>
+              </div>
+            </div>
+            <button type="submit" id="btn-side-verify" class="btn btn-primary btn-full" disabled>
+              Verify Final Coordinates
+            </button>
+          </form>
+
+          <div id="side-solver-feedback" class="puzzle-feedback"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM HUD -->
+    <footer id="bottom-hud" class="hud-bar bottom-bar">
+      <div class="controls-legend">
+        <span class="key-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Move</span>
+        <span class="key-hint"><kbd>E</kbd> / <kbd>Enter</kbd> Decoder Console</span>
+        <span class="key-hint"><kbd>P</kbd> Pause</span>
+        <span class="key-hint"><kbd>R</kbd> Restart</span>
+      </div>
+
+      <div class="bottom-actions">
+        <button id="btn-hud-pause" class="btn btn-sm btn-secondary">Pause</button>
+        <button id="btn-hud-restart" class="btn btn-sm btn-secondary">Restart</button>
+        <button id="btn-hud-sound" class="btn btn-sm btn-secondary">Sound: On</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
