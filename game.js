@@ -898,3 +898,156 @@
     }
   }
 
+  // ============================================================================
+  // 4. GRID SYSTEM & COLLISION HELPERS
+  // ============================================================================
+
+  class GridSystem {
+    constructor(level) {
+      this.cols = level.cols;
+      this.rows = level.rows;
+      const availW = CANVAS_WIDTH - 68;
+      const availH = CANVAS_HEIGHT - 64;
+      this.tileSize = Math.floor(Math.min(availW / this.cols, availH / this.rows));
+      this.gridWidth = this.tileSize * this.cols;
+      this.gridHeight = this.tileSize * this.rows;
+      this.offsetX = Math.floor((CANVAS_WIDTH - this.gridWidth) / 2) + 8;
+      this.offsetY = Math.floor((CANVAS_HEIGHT - this.gridHeight) / 2) + 4;
+      this.map = level.map;
+    }
+
+    gridToPixelCenter(gx, gy) {
+      return {
+        px: this.offsetX + (gx - 0.5) * this.tileSize,
+        py: this.offsetY + (gy - 0.5) * this.tileSize,
+      };
+    }
+
+    pixelToGrid(px, py) {
+      const gx = Math.floor((px - this.offsetX) / this.tileSize) + 1;
+      const gy = Math.floor((py - this.offsetY) / this.tileSize) + 1;
+      return { gx, gy };
+    }
+
+    isInside(gx, gy) {
+      return gx >= 1 && gx <= this.cols && gy >= 1 && gy <= this.rows;
+    }
+
+    getTileChar(gx, gy) {
+      if (!this.isInside(gx, gy)) return '#';
+      return this.map[gy - 1][gx - 1];
+    }
+
+    isTileSolid(gx, gy, openGateSet) {
+      const ch = this.getTileChar(gx, gy);
+      if (ch === '#') return true;
+      if (ch === 'G') {
+        return !openGateSet.has(`${gx},${gy}`);
+      }
+      return false;
+    }
+  }
+
+  // ============================================================================
+  // 5. PARTICLE SYSTEM & FLOATING TEXT
+  // ============================================================================
+
+  class ParticleSystem {
+    constructor() {
+      this.particles = [];
+      this.texts = [];
+    }
+
+    clear() {
+      this.particles = [];
+      this.texts = [];
+    }
+
+    burst(px, py, color, count = 16, speed = 130) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const mag = speed * (0.45 + Math.random() * 0.75);
+        this.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(angle) * mag,
+          vy: Math.sin(angle) * mag,
+          size: 2.5 + Math.random() * 3.5,
+          life: 0.45 + Math.random() * 0.45,
+          maxLife: 0.9,
+          color,
+        });
+      }
+    }
+
+    confetti(count = 45) {
+      const colors = ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#a78bfa'];
+      for (let i = 0; i < count; i++) {
+        this.particles.push({
+          x: CANVAS_WIDTH * Math.random(),
+          y: CANVAS_HEIGHT * 0.25 * Math.random(),
+          vx: (Math.random() - 0.5) * 180,
+          vy: 60 + Math.random() * 140,
+          size: 4 + Math.random() * 4,
+          life: 1.4 + Math.random() * 1.1,
+          maxLife: 2.5,
+          color: colors[i % colors.length],
+        });
+      }
+    }
+
+    addText(px, py, text, color = '#fef08a') {
+      this.texts.push({
+        x: px,
+        y: py,
+        text,
+        color,
+        life: 1.15,
+        maxLife: 1.15,
+      });
+    }
+
+    update(dt) {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.95;
+        p.vy *= 0.95;
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.texts.length - 1; i >= 0; i--) {
+        const t = this.texts[i];
+        t.y -= 28 * dt;
+        t.life -= dt;
+        if (t.life <= 0) this.texts.splice(i, 1);
+      }
+    }
+
+    render(ctx) {
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / (p.maxLife * 0.6)));
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const t of this.texts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, t.life / (t.maxLife * 0.55)));
+        ctx.font = '700 13px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090e1a';
+        ctx.fillText(t.text, t.x + 1, t.y + 1);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+        ctx.restore();
+      }
+    }
+  }
+
