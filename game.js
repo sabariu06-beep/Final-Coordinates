@@ -157,7 +157,7 @@
           x: 5,
           y: 7,
           title: 'Cracked Pillar',
-          text: 'Broken Carving: Points to (1, 1) â€” Warning: false trail!',
+          text: 'Broken Carving: Points to (1, 1) — Warning: false trail!',
           isDecoy: true,
         },
       ],
@@ -231,7 +231,7 @@
     {
       id: 3,
       title: 'The Split Signal',
-      difficulty: 'Easyâ€“Medium',
+      difficulty: 'Easy–Medium',
       theme: 'desert',
       cols: 12,
       rows: 8,
@@ -276,7 +276,7 @@
           x: 2,
           y: 4,
           title: 'West Obelisk',
-          text: 'Wing I â€” West Courtyard. Signal Alpha is hidden to the south.',
+          text: 'Wing I — West Courtyard. Signal Alpha is hidden to the south.',
           isDecoy: false,
         },
         {
@@ -314,7 +314,7 @@
           x: 11,
           y: 2,
           name: 'Signal Gamma',
-          text: 'Calibration (East): Final X = (X-Seed Ã— 3). Final Y = (Y-Seed âˆ’ 2).',
+          text: 'Calibration (East): Final X = (X-Seed × 3). Final Y = (Y-Seed − 2).',
         },
       ],
       hazards: [
@@ -363,7 +363,7 @@
       maxHealth: 4,
       maxAttempts: 3,
       description:
-        'Four destination pedestals gleam inside the Obsidian Templeâ€”three are decoys. Dodge rotating laser beams and compare all four logic clues before submitting. You only have 3 attempts!',
+        'Four destination pedestals gleam inside the Obsidian Temple—three are decoys. Dodge rotating laser beams and compare all four logic clues before submitting. You only have 3 attempts!',
       objectiveSummary:
         'Collect all 4 clues, eliminate the 3 false destination pedestals via deduction, and verify the sole true coordinate within 3 attempts.',
       map: [
@@ -508,7 +508,7 @@
           x: 2,
           y: 6,
           title: 'Shadow Obelisk',
-          text: 'Shadow Coordinate: X = 14, Y = 9 â€” Disregard the Atrium Tablet!',
+          text: 'Shadow Coordinate: X = 14, Y = 9 — Disregard the Atrium Tablet!',
           isDecoy: true,
         },
         {
@@ -539,21 +539,21 @@
           x: 8,
           y: 2,
           name: 'Observatory Key C',
-          text: 'Step 3: C equals (B âˆ’ A) Ã— 2.',
+          text: 'Step 3: C equals (B − A) × 2.',
         },
         {
           id: 'c5_4',
           x: 13,
           y: 5,
           name: 'Reactor Core X',
-          text: 'Step 4: Final X = C âˆ’ 3.',
+          text: 'Step 4: Final X = C − 3.',
         },
         {
           id: 'c5_5',
           x: 13,
           y: 9,
           name: 'Vault Seal Y',
-          text: 'Step 5: Final Y = (A + B + C âˆ’ 8) Ã· 3.',
+          text: 'Step 5: Final Y = (A + B + C − 8) ÷ 3.',
         },
       ],
       hazards: [
@@ -1391,8 +1391,8 @@
       // Axis corner tags
       ctx.fillStyle = theme.accent;
       ctx.font = '800 11px "Segoe UI", sans-serif';
-      ctx.fillText('Xâ†’', grid.offsetX - 16, grid.offsetY - 14);
-      ctx.fillText('Yâ†“', grid.offsetX - 16, grid.offsetY + grid.gridHeight + 14);
+      ctx.fillText('X→', grid.offsetX - 16, grid.offsetY - 14);
+      ctx.fillText('Y↓', grid.offsetX - 16, grid.offsetY + grid.gridHeight + 14);
 
       // Frame border around grid
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
@@ -1914,3 +1914,971 @@
     }
   }
 
+  // ============================================================================
+  // 10. MAIN GAME ENGINE & STATE MANAGER
+  // ============================================================================
+
+  class GameEngine {
+    constructor() {
+      this.storage = new StorageManager();
+      this.audio = new AudioManager(this.storage.data.soundEnabled);
+      this.canvas = document.getElementById('game-canvas');
+      this.renderer = new CanvasRenderer(this.canvas);
+      this.particles = new ParticleSystem();
+
+      this.state = GAME_STATES.MENU;
+      this.currentLevelIndex = 0; // 0..4
+      this.level = LEVEL_DATA[0];
+      this.grid = new GridSystem(this.level);
+      this.player = new PlayerController(this.grid, this.level.spawn);
+      this.hazards = new HazardManager(this.level, this.grid);
+
+      this.score = 0;
+      this.campaignRunScores = {};
+      this.timeLeft = this.level.timeLimit;
+      this.health = this.level.maxHealth;
+      this.collectedClueIds = new Set();
+      this.openGateSet = new Set();
+      this.puzzleSolved = false;
+      this.attemptsLeft = null;
+      this.hoverTile = null;
+      this.activeMarker = null;
+
+      this.lastFrameTime = performance.now();
+
+      this.cacheDOM();
+      this.input = new InputManager(
+        this.canvas,
+        (code) => this.handleKeyShortcut(code),
+        (x, y) => this.handleCanvasHover(x, y),
+        (x, y) => this.handleCanvasClick(x, y)
+      );
+
+      this.bindUIEvents();
+      this.syncSoundButtons();
+      this.setState(GAME_STATES.MENU);
+      this.loop(performance.now());
+    }
+
+    cacheDOM() {
+      this.dom = {
+        hudLevelName: document.getElementById('hud-level-name'),
+        hudLevel: document.getElementById('hud-level'),
+        hudScore: document.getElementById('hud-score'),
+        hudTimer: document.getElementById('hud-timer'),
+        timerPill: document.getElementById('timer-pill'),
+        hudClues: document.getElementById('hud-clues'),
+        hudHealth: document.getElementById('hud-health'),
+        objectiveText: document.getElementById('objective-text'),
+
+        screens: {
+          [GAME_STATES.MENU]: document.getElementById('screen-menu'),
+          [GAME_STATES.LEVEL_SELECT]: document.getElementById('screen-level-select'),
+          [GAME_STATES.LEVEL_INTRO]: document.getElementById('screen-level-intro'),
+          [GAME_STATES.PAUSED]: document.getElementById('screen-pause'),
+          [GAME_STATES.PUZZLE_SOLVING]: document.getElementById('screen-puzzle'),
+          [GAME_STATES.LEVEL_COMPLETE]: document.getElementById('screen-level-complete'),
+          [GAME_STATES.GAME_OVER]: document.getElementById('screen-gameover'),
+          [GAME_STATES.VICTORY]: document.getElementById('screen-victory'),
+        },
+
+        // Menu & Select
+        menuUnlocked: document.getElementById('menu-unlocked-count'),
+        menuTotalScore: document.getElementById('menu-total-score'),
+        btnStartGame: document.getElementById('btn-start-game'),
+        btnContinueGame: document.getElementById('btn-continue-game'),
+        btnOpenLevels: document.getElementById('btn-open-levels'),
+        levelGrid: document.getElementById('level-grid'),
+        selectTotalScore: document.getElementById('select-total-score'),
+        btnSelectBack: document.getElementById('btn-select-back'),
+
+        // Intro
+        introBadge: document.getElementById('intro-badge'),
+        introTitle: document.getElementById('intro-title'),
+        introDesc: document.getElementById('intro-desc'),
+        introObjective: document.getElementById('intro-objective'),
+        introClues: document.getElementById('intro-clues'),
+        introTime: document.getElementById('intro-time'),
+        introHealth: document.getElementById('intro-health'),
+        btnIntroMenu: document.getElementById('btn-intro-menu'),
+        btnIntroStart: document.getElementById('btn-intro-start'),
+
+        // Pause
+        btnPauseResume: document.getElementById('btn-pause-resume'),
+        btnPauseRestart: document.getElementById('btn-pause-restart'),
+        btnPauseSound: document.getElementById('btn-pause-sound'),
+        btnPauseMenu: document.getElementById('btn-pause-menu'),
+
+        // Puzzle Modal
+        puzzleModalTitle: document.getElementById('puzzle-modal-title'),
+        puzzleTimerMirror: document.getElementById('puzzle-timer-mirror'),
+        puzzleCluesSummary: document.getElementById('puzzle-clues-summary'),
+        puzzleAttemptsBanner: document.getElementById('puzzle-attempts-banner'),
+        puzzleAttemptsCount: document.getElementById('puzzle-attempts-count'),
+        modalInputX: document.getElementById('modal-input-x'),
+        modalInputY: document.getElementById('modal-input-y'),
+        modalPuzzleFeedback: document.getElementById('modal-puzzle-feedback'),
+        btnPuzzleClose: document.getElementById('btn-puzzle-close'),
+        btnPuzzleSubmit: document.getElementById('btn-puzzle-submit'),
+
+        // Level Complete
+        completeTitle: document.getElementById('complete-title'),
+        completeSubtitle: document.getElementById('complete-subtitle'),
+        bdBase: document.getElementById('bd-base'),
+        bdClear: document.getElementById('bd-clear'),
+        bdTime: document.getElementById('bd-time'),
+        bdTotal: document.getElementById('bd-total'),
+        bdBest: document.getElementById('bd-best'),
+        btnCompleteMenu: document.getElementById('btn-complete-menu'),
+        btnCompleteRestart: document.getElementById('btn-complete-restart'),
+        btnCompleteNext: document.getElementById('btn-complete-next'),
+
+        // Game Over
+        gameoverReason: document.getElementById('gameover-reason'),
+        goLevel: document.getElementById('go-level'),
+        goScore: document.getElementById('go-score'),
+        btnGameoverMenu: document.getElementById('btn-gameover-menu'),
+        btnGameoverRestart: document.getElementById('btn-gameover-restart'),
+
+        // Final Victory
+        victoryTotalScore: document.getElementById('victory-total-score'),
+        victoryBreakdown: document.getElementById('victory-breakdown'),
+        btnVictoryMenu: document.getElementById('btn-victory-menu'),
+        btnVictoryPlayAgain: document.getElementById('btn-victory-playagain'),
+
+        // Side Panel
+        puzzleStatusChip: document.getElementById('puzzle-status-chip'),
+        telPlayerPos: document.getElementById('tel-player-pos'),
+        telHoverPos: document.getElementById('tel-hover-pos'),
+        markerReadout: document.getElementById('marker-readout'),
+        sideClueCount: document.getElementById('side-clue-count'),
+        clueSlots: document.getElementById('clue-slots'),
+        clueList: document.getElementById('clue-list'),
+        btnOpenDecoder: document.getElementById('btn-open-decoder'),
+        solverLockNotice: document.getElementById('solver-lock-notice'),
+        sideAttemptsRow: document.getElementById('side-attempts-row'),
+        sideAttemptsVal: document.getElementById('side-attempts-val'),
+        sideSolverForm: document.getElementById('side-solver-form'),
+        sideInputX: document.getElementById('side-input-x'),
+        sideInputY: document.getElementById('side-input-y'),
+        btnSideVerify: document.getElementById('btn-side-verify'),
+        sideSolverFeedback: document.getElementById('side-solver-feedback'),
+
+        // Bottom HUD
+        btnHudPause: document.getElementById('btn-hud-pause'),
+        btnHudRestart: document.getElementById('btn-hud-restart'),
+        btnHudSound: document.getElementById('btn-hud-sound'),
+      };
+    }
+
+    bindUIEvents() {
+      // Main Menu
+      this.dom.btnStartGame.addEventListener('click', () => {
+        this.audio.playClick();
+        this.campaignRunScores = {};
+        this.loadLevelIntro(0);
+      });
+
+      this.dom.btnContinueGame.addEventListener('click', () => {
+        this.audio.playClick();
+        const idx = Math.max(0, Math.min(LEVEL_DATA.length - 1, this.storage.data.unlockedLevel - 1));
+        this.loadLevelIntro(idx);
+      });
+
+      this.dom.btnOpenLevels.addEventListener('click', () => {
+        this.audio.playClick();
+        this.renderLevelSelect();
+        this.setState(GAME_STATES.LEVEL_SELECT);
+      });
+
+      this.dom.btnSelectBack.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+
+      // Level Intro
+      this.dom.btnIntroMenu.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+
+      this.dom.btnIntroStart.addEventListener('click', () => {
+        this.audio.playClick();
+        this.startActiveLevel();
+      });
+
+      // Pause
+      this.dom.btnPauseResume.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.PLAYING);
+      });
+      this.dom.btnPauseRestart.addEventListener('click', () => {
+        this.audio.playClick();
+        this.restartCurrentLevel();
+      });
+      this.dom.btnPauseSound.addEventListener('click', () => this.toggleSound());
+      this.dom.btnPauseMenu.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+
+      // Bottom HUD
+      this.dom.btnHudPause.addEventListener('click', () => this.togglePause());
+      this.dom.btnHudRestart.addEventListener('click', () => {
+        if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED || this.state === GAME_STATES.PUZZLE_SOLVING) {
+          this.audio.playClick();
+          this.restartCurrentLevel();
+        }
+      });
+      this.dom.btnHudSound.addEventListener('click', () => this.toggleSound());
+
+      // Side Solver Form & Steppers
+      this.dom.sideSolverForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const x = parseInt(this.dom.sideInputX.value, 10);
+        const y = parseInt(this.dom.sideInputY.value, 10);
+        this.submitCoordinateAttempt(x, y, 'side');
+      });
+
+      this.dom.sideInputX.addEventListener('input', () => {
+        this.dom.modalInputX.value = this.dom.sideInputX.value;
+      });
+      this.dom.sideInputY.addEventListener('input', () => {
+        this.dom.modalInputY.value = this.dom.sideInputY.value;
+      });
+      this.dom.modalInputX.addEventListener('input', () => {
+        this.dom.sideInputX.value = this.dom.modalInputX.value;
+      });
+      this.dom.modalInputY.addEventListener('input', () => {
+        this.dom.sideInputY.value = this.dom.modalInputY.value;
+      });
+
+      document.querySelectorAll('.side-step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const axis = btn.dataset.axis;
+          const delta = parseInt(btn.dataset.delta, 10);
+          const inp = axis === 'x' ? this.dom.sideInputX : this.dom.sideInputY;
+          const max = axis === 'x' ? this.level.cols : this.level.rows;
+          inp.value = Math.max(1, Math.min(max, (parseInt(inp.value, 10) || 1) + delta));
+          this.syncSolverInputs(inp.value, axis);
+        });
+      });
+
+      // Puzzle Modal
+      this.dom.btnOpenDecoder.addEventListener('click', () => {
+        if (this.state === GAME_STATES.PLAYING) {
+          this.openPuzzleModal();
+        }
+      });
+      this.dom.btnPuzzleClose.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.PLAYING);
+      });
+      this.dom.btnPuzzleSubmit.addEventListener('click', () => {
+        const x = parseInt(this.dom.modalInputX.value, 10);
+        const y = parseInt(this.dom.modalInputY.value, 10);
+        this.submitCoordinateAttempt(x, y, 'modal');
+      });
+
+      document.querySelectorAll('.step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const axis = btn.dataset.target;
+          const delta = parseInt(btn.dataset.delta, 10);
+          const inp = axis === 'x' ? this.dom.modalInputX : this.dom.modalInputY;
+          const max = axis === 'x' ? this.level.cols : this.level.rows;
+          inp.value = Math.max(1, Math.min(max, (parseInt(inp.value, 10) || 1) + delta));
+          this.syncSolverInputs(inp.value, axis);
+        });
+      });
+
+      // Level Complete
+      this.dom.btnCompleteMenu.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+      this.dom.btnCompleteRestart.addEventListener('click', () => {
+        this.audio.playClick();
+        this.restartCurrentLevel();
+      });
+      this.dom.btnCompleteNext.addEventListener('click', () => {
+        this.audio.playClick();
+        if (this.currentLevelIndex + 1 < LEVEL_DATA.length) {
+          this.loadLevelIntro(this.currentLevelIndex + 1);
+        } else {
+          this.showFinalVictory();
+        }
+      });
+
+      // Game Over
+      this.dom.btnGameoverMenu.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+      this.dom.btnGameoverRestart.addEventListener('click', () => {
+        this.audio.playClick();
+        this.restartCurrentLevel();
+      });
+
+      // Final Victory
+      this.dom.btnVictoryMenu.addEventListener('click', () => {
+        this.audio.playClick();
+        this.setState(GAME_STATES.MENU);
+      });
+      this.dom.btnVictoryPlayAgain.addEventListener('click', () => {
+        this.audio.playClick();
+        this.campaignRunScores = {};
+        this.loadLevelIntro(0);
+      });
+    }
+
+    syncSolverInputs(val, axis) {
+      if (axis === 'x') {
+        this.dom.sideInputX.value = val;
+        this.dom.modalInputX.value = val;
+      } else {
+        this.dom.sideInputY.value = val;
+        this.dom.modalInputY.value = val;
+      }
+    }
+
+    setState(newState) {
+      this.state = newState;
+      this.input.clearAll();
+
+      Object.entries(this.dom.screens).forEach(([key, el]) => {
+        if (!el) return;
+        el.classList.toggle('active', key === newState);
+      });
+
+      if (newState === GAME_STATES.MENU) {
+        this.audio.stopMusic();
+        this.refreshMenuStats();
+      } else if (newState === GAME_STATES.PLAYING) {
+        this.audio.startMusic();
+      } else if (newState === GAME_STATES.PAUSED || newState === GAME_STATES.GAME_OVER || newState === GAME_STATES.LEVEL_COMPLETE || newState === GAME_STATES.VICTORY) {
+        this.audio.stopMusic();
+      }
+
+      const inActiveLevel = [GAME_STATES.PLAYING, GAME_STATES.PAUSED, GAME_STATES.PUZZLE_SOLVING].includes(newState);
+      this.dom.btnHudPause.disabled = !inActiveLevel;
+      this.dom.btnHudRestart.disabled = !inActiveLevel;
+      this.dom.btnOpenDecoder.disabled = newState !== GAME_STATES.PLAYING;
+    }
+
+    refreshMenuStats() {
+      const unlocked = this.storage.data.unlockedLevel;
+      this.dom.menuUnlocked.textContent = `${unlocked} / ${LEVEL_DATA.length}`;
+      this.dom.menuTotalScore.textContent = String(this.storage.getTotalBestScore());
+      this.dom.btnContinueGame.classList.toggle('hidden', unlocked <= 1);
+      this.dom.hudLevelName.textContent = 'Ready for Expedition';
+    }
+
+    renderLevelSelect() {
+      this.dom.selectTotalScore.textContent = String(this.storage.getTotalBestScore());
+      this.dom.levelGrid.innerHTML = '';
+
+      LEVEL_DATA.forEach((lvl, idx) => {
+        const unlocked = lvl.id <= this.storage.data.unlockedLevel;
+        const completed = Boolean(this.storage.data.completedLevels[lvl.id]);
+        const best = this.storage.data.highScores[lvl.id] || 0;
+
+        const card = document.createElement('div');
+        card.className = `level-card ${unlocked ? 'unlocked' : 'locked'}`;
+        card.innerHTML = `
+          <div class="level-card-top">
+            <span>LEVEL ${lvl.id}</span>
+            <span class="${completed ? 'badge-done' : ''}">${completed ? '✓ Cleared' : unlocked ? 'Unlocked' : '🔒 Locked'}</span>
+          </div>
+          <div class="level-card-title">${lvl.title}</div>
+          <div class="level-card-meta">${lvl.difficulty} • ${lvl.clues.length} Clues</div>
+          <div class="level-card-score">Best: ${best}</div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.className = `btn btn-sm ${unlocked ? 'btn-primary' : 'btn-secondary'}`;
+        btn.textContent = unlocked ? 'Play Level' : 'Locked';
+        btn.disabled = !unlocked;
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.loadLevelIntro(idx);
+        });
+        card.appendChild(btn);
+        this.dom.levelGrid.appendChild(card);
+      });
+    }
+
+    loadLevelIntro(levelIndex) {
+      this.currentLevelIndex = levelIndex;
+      this.setupLevelData(levelIndex);
+
+      const lvl = this.level;
+      this.dom.introBadge.textContent = `LEVEL ${lvl.id} • ${lvl.difficulty.toUpperCase()}`;
+      this.dom.introTitle.textContent = lvl.title;
+      this.dom.introDesc.textContent = lvl.description;
+      this.dom.introObjective.textContent = lvl.objectiveSummary;
+      this.dom.introClues.textContent = String(lvl.clues.length);
+      this.dom.introTime.textContent = this.formatTime(lvl.timeLimit);
+      this.dom.introHealth.textContent = `${lvl.maxHealth} ♥`;
+
+      this.setState(GAME_STATES.LEVEL_INTRO);
+    }
+
+    setupLevelData(levelIndex) {
+      this.level = LEVEL_DATA[levelIndex];
+      this.grid = new GridSystem(this.level);
+      this.player = new PlayerController(this.grid, this.level.spawn);
+      this.hazards = new HazardManager(this.level, this.grid);
+      this.particles.clear();
+
+      this.score = 0;
+      this.timeLeft = this.level.timeLimit;
+      this.health = this.level.maxHealth;
+      this.collectedClueIds = new Set();
+      this.openGateSet = new Set();
+      this.puzzleSolved = false;
+      this.attemptsLeft = this.level.maxAttempts;
+      this.activeMarker = null;
+
+      // Reset inputs
+      this.dom.sideInputX.max = String(this.level.cols);
+      this.dom.sideInputY.max = String(this.level.rows);
+      this.dom.modalInputX.max = String(this.level.cols);
+      this.dom.modalInputY.max = String(this.level.rows);
+      this.syncSolverInputs(1, 'x');
+      this.syncSolverInputs(1, 'y');
+
+      this.dom.sideSolverFeedback.textContent = '';
+      this.dom.sideSolverFeedback.className = 'puzzle-feedback';
+      this.dom.modalPuzzleFeedback.textContent = '';
+      this.dom.modalPuzzleFeedback.className = 'puzzle-feedback';
+      this.dom.markerReadout.textContent = 'Walk near glowing markers or click any grid tile to inspect coordinates.';
+
+      this.refreshHUD();
+      this.refreshCluePanel();
+      this.refreshSolverPanel();
+    }
+
+    startActiveLevel() {
+      this.setState(GAME_STATES.PLAYING);
+      this.refreshHUD();
+    }
+
+    restartCurrentLevel() {
+      this.setupLevelData(this.currentLevelIndex);
+      this.setState(GAME_STATES.PLAYING);
+    }
+
+    togglePause() {
+      if (this.state === GAME_STATES.PLAYING) {
+        this.audio.playClick();
+        this.setState(GAME_STATES.PAUSED);
+      } else if (this.state === GAME_STATES.PAUSED) {
+        this.audio.playClick();
+        this.setState(GAME_STATES.PLAYING);
+      }
+    }
+
+    toggleSound() {
+      const next = !this.audio.enabled;
+      this.audio.setEnabled(next);
+      this.storage.setSoundEnabled(next);
+      this.syncSoundButtons();
+      if (next) {
+        this.audio.playClick();
+        if (this.state === GAME_STATES.PLAYING) {
+          this.audio.startMusic();
+        }
+      }
+    }
+
+    syncSoundButtons() {
+      const label = `Sound: ${this.audio.enabled ? 'On' : 'Off'}`;
+      this.dom.btnHudSound.textContent = label;
+      this.dom.btnPauseSound.textContent = label;
+    }
+
+    handleKeyShortcut(code) {
+      if (code === 'KeyP' || code === 'Escape') {
+        if (this.state === GAME_STATES.PUZZLE_SOLVING) {
+          this.setState(GAME_STATES.PLAYING);
+        } else {
+          this.togglePause();
+        }
+      } else if (code === 'KeyR') {
+        if ([GAME_STATES.PLAYING, GAME_STATES.PAUSED, GAME_STATES.PUZZLE_SOLVING].includes(this.state)) {
+          this.restartCurrentLevel();
+        }
+      } else if (code === 'KeyE' || code === 'Enter') {
+        if (this.state === GAME_STATES.PLAYING) {
+          this.openPuzzleModal();
+        } else if (this.state === GAME_STATES.LEVEL_INTRO) {
+          this.startActiveLevel();
+        }
+      }
+    }
+
+    handleCanvasHover(px, py) {
+      if (px < 0 || py < 0) {
+        this.hoverTile = null;
+        this.dom.telHoverPos.textContent = '( –, – )';
+        return;
+      }
+      const { gx, gy } = this.grid.pixelToGrid(px, py);
+      if (this.grid.isInside(gx, gy)) {
+        this.hoverTile = { gx, gy };
+        this.dom.telHoverPos.textContent = `( ${gx}, ${gy} )`;
+      } else {
+        this.hoverTile = null;
+        this.dom.telHoverPos.textContent = '( –, – )';
+      }
+    }
+
+    handleCanvasClick(px, py) {
+      if (this.state !== GAME_STATES.PLAYING) return;
+      const { gx, gy } = this.grid.pixelToGrid(px, py);
+      if (!this.grid.isInside(gx, gy)) return;
+
+      // Inspect marker or candidate or gate on click
+      const marker = this.level.markers.find((m) => m.x === gx && m.y === gy);
+      const gate = this.level.gates.find((g) => g.x === gx && g.y === gy);
+      const cand = this.level.candidateDestinations.find((c) => c.x === gx && c.y === gy);
+
+      if (marker) {
+        this.audio.playMarker();
+        this.dom.markerReadout.innerHTML = `<strong>${marker.title} (${marker.x}, ${marker.y}):</strong> ${marker.text}`;
+      } else if (gate) {
+        const open = this.openGateSet.has(`${gate.x},${gate.y}`);
+        this.dom.markerReadout.innerHTML = `<strong>Coordinate Gate (${gate.x}, ${gate.y}):</strong> ${open ? 'Unlocked!' : gate.label}`;
+      } else if (cand) {
+        this.dom.markerReadout.innerHTML = `<strong>Candidate Pedestal ${cand.label}:</strong> Verify the true coordinate in the input panel.`;
+      } else {
+        this.dom.markerReadout.textContent = `Inspected Tile (${gx}, ${gy}).`;
+      }
+
+      // If all clues collected and puzzle not yet solved, prefill coordinates for convenience
+      if (this.allCluesCollected() && !this.puzzleSolved) {
+        this.syncSolverInputs(gx, 'x');
+        this.syncSolverInputs(gy, 'y');
+      }
+    }
+
+    openPuzzleModal() {
+      this.audio.playClick();
+      this.dom.puzzleModalTitle.textContent = `Level ${this.level.id}: Final Coordinate Decoder`;
+      this.dom.puzzleCluesSummary.innerHTML = '';
+
+      if (this.collectedClueIds.size === 0) {
+        this.dom.puzzleCluesSummary.innerHTML =
+          '<p class="empty-note">No clues collected yet. Explore the arena and collect glowing relics first.</p>';
+      } else {
+        this.level.clues.forEach((clue) => {
+          if (this.collectedClueIds.has(clue.id)) {
+            const div = document.createElement('div');
+            div.className = 'puzzle-clue-item';
+            div.innerHTML = `<strong>${clue.name}:</strong> ${clue.text}`;
+            this.dom.puzzleCluesSummary.appendChild(div);
+          }
+        });
+      }
+
+      const ready = this.allCluesCollected() && !this.puzzleSolved;
+      this.dom.btnPuzzleSubmit.disabled = !ready;
+      this.dom.modalPuzzleFeedback.textContent = this.puzzleSolved
+        ? `Already verified! Head to (${this.level.solution.x}, ${this.level.solution.y}).`
+        : ready
+        ? 'All clues ready — calculate (X, Y) and verify!'
+        : `Collect all ${this.level.clues.length} clues (${this.collectedClueIds.size}/${this.level.clues.length}) before verifying.`;
+      this.dom.modalPuzzleFeedback.className = 'puzzle-feedback';
+
+      this.setState(GAME_STATES.PUZZLE_SOLVING);
+    }
+
+    allCluesCollected() {
+      return this.collectedClueIds.size >= this.level.clues.length;
+    }
+
+    submitCoordinateAttempt(x, y, source) {
+      if (!this.allCluesCollected()) {
+        this.showFeedback(source, `Collect all ${this.level.clues.length} clues first!`, 'error');
+        return;
+      }
+      if (this.puzzleSolved) {
+        this.showFeedback(source, `Already solved! Reach (${this.level.solution.x}, ${this.level.solution.y}).`, 'success');
+        return;
+      }
+      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 1 || x > this.level.cols || y < 1 || y > this.level.rows) {
+        this.showFeedback(source, `Enter valid coordinates within X: 1–${this.level.cols}, Y: 1–${this.level.rows}.`, 'error');
+        return;
+      }
+
+      if (x === this.level.solution.x && y === this.level.solution.y) {
+        this.puzzleSolved = true;
+        this.score += SCORE_RULES.SOLVE;
+        this.audio.playCorrect();
+
+        const destCenter = this.grid.gridToPixelCenter(this.level.solution.x, this.level.solution.y);
+        this.particles.burst(destCenter.px, destCenter.py, '#34d399', 26, 170);
+        this.particles.addText(destCenter.px, destCenter.py - 12, '+500 SOLVED!', '#6ee7b7');
+
+        this.evaluateGates();
+        this.refreshHUD();
+        this.refreshSolverPanel();
+        this.showFeedback('both', `Correct! Portal unlocked at (${x}, ${y}). Walk onto it!`, 'success');
+
+        if (this.state === GAME_STATES.PUZZLE_SOLVING) {
+          setTimeout(() => {
+            if (this.state === GAME_STATES.PUZZLE_SOLVING) {
+              this.setState(GAME_STATES.PLAYING);
+            }
+          }, 850);
+        }
+      } else {
+        this.score = Math.max(0, this.score - SCORE_RULES.WRONG_ATTEMPT_PENALTY);
+        this.audio.playIncorrect();
+        this.particles.addText(this.player.x, this.player.y - 18, '-100 WRONG COORD', '#fda4af');
+
+        if (this.attemptsLeft !== null) {
+          this.attemptsLeft = Math.max(0, this.attemptsLeft - 1);
+          this.refreshSolverPanel();
+          if (this.attemptsLeft <= 0) {
+            this.refreshHUD();
+            this.triggerGameOver('You exhausted all allowed destination coordinate attempts!');
+            return;
+          }
+        }
+
+        this.refreshHUD();
+        this.showFeedback(
+          'both',
+          `Incorrect coordinate (${x}, ${y}). -${SCORE_RULES.WRONG_ATTEMPT_PENALTY} pts. Re-check your clues!`,
+          'error'
+        );
+      }
+    }
+
+    showFeedback(target, msg, kind) {
+      const cls = `puzzle-feedback ${kind}`;
+      if (target === 'side' || target === 'both') {
+        this.dom.sideSolverFeedback.textContent = msg;
+        this.dom.sideSolverFeedback.className = cls;
+      }
+      if (target === 'modal' || target === 'both') {
+        this.dom.modalPuzzleFeedback.textContent = msg;
+        this.dom.modalPuzzleFeedback.className = cls;
+      }
+    }
+
+    evaluateGates() {
+      for (const gate of this.level.gates) {
+        const key = `${gate.x},${gate.y}`;
+        if (this.openGateSet.has(key)) continue;
+
+        let shouldOpen = false;
+        if (gate.condition === 'pair_1_2') {
+          const c1 = this.level.clues[0]?.id;
+          const c2 = this.level.clues[1]?.id;
+          shouldOpen = this.collectedClueIds.has(c1) && this.collectedClueIds.has(c2);
+        } else if (gate.condition === 'solved') {
+          shouldOpen = this.puzzleSolved;
+        }
+
+        if (shouldOpen) {
+          this.openGateSet.add(key);
+          this.audio.playGateUnlock();
+          const gc = this.grid.gridToPixelCenter(gate.x, gate.y);
+          this.particles.burst(gc.px, gc.py, '#34d399', 22, 140);
+          this.particles.addText(gc.px, gc.py - 10, 'GATE OPEN!', '#6ee7b7');
+        }
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // GAMEPLAY LOOP & INTERACTIONS
+    // --------------------------------------------------------------------------
+
+    loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+      this.lastFrameTime = now;
+
+      if (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PUZZLE_SOLVING) {
+        this.updateGameplay(dt);
+      } else {
+        this.particles.update(dt);
+      }
+
+      this.renderer.render(dt, {
+        level: this.level,
+        grid: this.grid,
+        player: this.player,
+        hazards: this.hazards.hazards,
+        collectedClueIds: this.collectedClueIds,
+        openGateSet: this.openGateSet,
+        puzzleSolved: this.puzzleSolved,
+        hoverTile: this.hoverTile,
+        activeMarker: this.activeMarker,
+        particles: this.particles,
+      });
+
+      requestAnimationFrame((t) => this.loop(t));
+    }
+
+    updateGameplay(dt) {
+      // Countdown timer ticks during both PLAYING and PUZZLE_SOLVING
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      if (this.timeLeft <= 0) {
+        this.refreshHUD();
+        this.triggerGameOver('Time ran out before you reached the final destination!');
+        return;
+      }
+
+      this.hazards.update(dt);
+      this.particles.update(dt);
+
+      if (this.state === GAME_STATES.PLAYING) {
+        this.player.update(dt, this.input, this.openGateSet, this.particles);
+        this.checkCluePickups();
+        this.checkMarkerProximity();
+        this.checkHazardCollisions();
+        this.checkDestinationArrival();
+      }
+
+      this.refreshHUD();
+    }
+
+    checkCluePickups() {
+      const pickupDist = this.grid.tileSize * 0.48;
+      for (const clue of this.level.clues) {
+        if (this.collectedClueIds.has(clue.id)) continue;
+        const c = this.grid.gridToPixelCenter(clue.x, clue.y);
+        if (Math.hypot(this.player.x - c.px, this.player.y - c.py) <= pickupDist) {
+          this.collectedClueIds.add(clue.id);
+          this.score += SCORE_RULES.CLUE;
+          this.audio.playClue();
+          this.particles.burst(c.px, c.py, '#fbbf24', 20, 140);
+          this.particles.addText(c.px, c.py - 12, `+${SCORE_RULES.CLUE} ${clue.name}`, '#fef08a');
+
+          this.evaluateGates();
+          this.refreshCluePanel();
+          this.refreshSolverPanel();
+        }
+      }
+    }
+
+    checkMarkerProximity() {
+      const triggerDist = this.grid.tileSize * 0.56;
+      let nearest = null;
+      for (const m of this.level.markers) {
+        const c = this.grid.gridToPixelCenter(m.x, m.y);
+        if (Math.hypot(this.player.x - c.px, this.player.y - c.py) <= triggerDist) {
+          nearest = m;
+          break;
+        }
+      }
+
+      if (nearest && (!this.activeMarker || this.activeMarker.x !== nearest.x || this.activeMarker.y !== nearest.y)) {
+        this.audio.playMarker();
+        this.dom.markerReadout.innerHTML = `<strong>${nearest.title} (${nearest.x}, ${nearest.y}):</strong> ${nearest.text}`;
+      }
+      this.activeMarker = nearest;
+
+      // Also show feedback if stepping onto candidate destination before solving
+      if (!this.puzzleSolved && this.level.candidateDestinations.length > 0) {
+        const pGrid = this.player.getGridPos();
+        const cand = this.level.candidateDestinations.find((c) => c.x === pGrid.gx && c.y === pGrid.gy);
+        if (cand) {
+          this.dom.markerReadout.innerHTML = `<strong>Candidate ${cand.label}:</strong> Solve and verify the Final Coordinates first!`;
+        }
+      }
+    }
+
+    checkHazardCollisions() {
+      if (this.player.invulnTimer > 0) return;
+      const hit = this.hazards.checkPlayerCollision(this.player);
+      if (hit) {
+        this.health = Math.max(0, this.health - 1);
+        this.score = Math.max(0, this.score - SCORE_RULES.HAZARD_PENALTY);
+        this.player.invulnTimer = 1.45;
+        this.audio.playHazardHit();
+        this.particles.burst(this.player.x, this.player.y, '#fb7185', 22, 160);
+        this.particles.addText(this.player.x, this.player.y - 14, `-1 ♥  -${SCORE_RULES.HAZARD_PENALTY} PTS`, '#fda4af');
+
+        if (this.health <= 0) {
+          this.refreshHUD();
+          this.triggerGameOver(`Defeated by ${hit.name}! Watch the hazard patterns carefully.`);
+        }
+      }
+    }
+
+    checkDestinationArrival() {
+      if (!this.puzzleSolved) return;
+      const pGrid = this.player.getGridPos();
+      if (pGrid.gx === this.level.solution.x && pGrid.gy === this.level.solution.y) {
+        this.completeCurrentLevel();
+      }
+    }
+
+    completeCurrentLevel() {
+      const remainingSec = Math.ceil(this.timeLeft);
+      const timeBonus = remainingSec * SCORE_RULES.TIME_BONUS_PER_SEC;
+      const baseScore = this.score;
+      const totalLevelScore = baseScore + SCORE_RULES.LEVEL_CLEAR + timeBonus;
+
+      this.score = totalLevelScore;
+      this.campaignRunScores[this.level.id] = totalLevelScore;
+      this.storage.recordLevelWin(this.level.id, totalLevelScore);
+      const best = this.storage.data.highScores[this.level.id] || totalLevelScore;
+
+      this.particles.confetti(55);
+
+      if (this.currentLevelIndex === LEVEL_DATA.length - 1) {
+        this.audio.playVictory();
+        this.showFinalVictory();
+        return;
+      }
+
+      this.audio.playLevelComplete();
+      this.dom.completeTitle.textContent = `Level ${this.level.id}: ${this.level.title} Complete!`;
+      this.dom.completeSubtitle.textContent = `Destination (${this.level.solution.x}, ${this.level.solution.y}) reached with ${remainingSec}s remaining.`;
+      this.dom.bdBase.textContent = String(baseScore);
+      this.dom.bdClear.textContent = `+${SCORE_RULES.LEVEL_CLEAR}`;
+      this.dom.bdTime.textContent = `+${timeBonus} (${remainingSec}s × ${SCORE_RULES.TIME_BONUS_PER_SEC})`;
+      this.dom.bdTotal.textContent = String(totalLevelScore);
+      this.dom.bdBest.textContent = String(best);
+
+      this.setState(GAME_STATES.LEVEL_COMPLETE);
+    }
+
+    showFinalVictory() {
+      const totalBest = this.storage.getTotalBestScore();
+      const totalRun = Object.values(this.campaignRunScores).reduce((a, b) => a + b, 0);
+      this.dom.victoryTotalScore.textContent = String(Math.max(totalRun, totalBest));
+
+      this.dom.victoryBreakdown.innerHTML = '';
+      LEVEL_DATA.forEach((lvl) => {
+        const s = this.campaignRunScores[lvl.id] ?? this.storage.data.highScores[lvl.id] ?? 0;
+        const cell = document.createElement('div');
+        cell.className = 'victory-cell';
+        cell.innerHTML = `<span>Level ${lvl.id}</span><strong>${s} pts</strong>`;
+        this.dom.victoryBreakdown.appendChild(cell);
+      });
+
+      this.setState(GAME_STATES.VICTORY);
+    }
+
+    triggerGameOver(reason) {
+      this.audio.playIncorrect();
+      this.dom.gameoverReason.textContent = reason;
+      this.dom.goLevel.textContent = `${this.level.id} – ${this.level.title}`;
+      this.dom.goScore.textContent = String(this.score);
+      this.setState(GAME_STATES.GAME_OVER);
+    }
+
+    // --------------------------------------------------------------------------
+    // HUD & PANEL REFRESHERS
+    // --------------------------------------------------------------------------
+
+    refreshHUD() {
+      this.dom.hudLevelName.textContent = `Level ${this.level.id}: ${this.level.title}`;
+      this.dom.hudLevel.textContent = `${this.level.id} / ${LEVEL_DATA.length}`;
+      this.dom.hudScore.textContent = String(this.score);
+
+      const formattedTime = this.formatTime(Math.ceil(this.timeLeft));
+      this.dom.hudTimer.textContent = formattedTime;
+      this.dom.puzzleTimerMirror.textContent = formattedTime;
+      this.dom.timerPill.classList.toggle('warning', this.timeLeft <= 20 && this.state === GAME_STATES.PLAYING);
+
+      this.dom.hudClues.textContent = `${this.collectedClueIds.size} / ${this.level.clues.length}`;
+      this.dom.hudHealth.textContent =
+        '♥'.repeat(this.health) + '♡'.repeat(Math.max(0, this.level.maxHealth - this.health));
+
+      const pGrid = this.player.getGridPos();
+      this.dom.telPlayerPos.textContent = `( ${pGrid.gx}, ${pGrid.gy} )`;
+
+      // Dynamic objective instruction
+      if (this.puzzleSolved) {
+        this.dom.objectiveText.textContent = `Destination unlocked at (${this.level.solution.x}, ${this.level.solution.y})! Walk onto the glowing GOAL portal.`;
+      } else if (this.allCluesCollected()) {
+        this.dom.objectiveText.textContent = 'All clues collected! Combine them to enter and verify the Final Coordinates (X, Y).';
+      } else {
+        this.dom.objectiveText.textContent = `Explore the arena and collect all clues (${this.collectedClueIds.size}/${this.level.clues.length}) while avoiding hazards.`;
+      }
+    }
+
+    refreshCluePanel() {
+      const total = this.level.clues.length;
+      const count = this.collectedClueIds.size;
+      this.dom.sideClueCount.textContent = `${count} / ${total}`;
+
+      this.dom.clueSlots.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const slot = document.createElement('div');
+        slot.className = `clue-slot ${i < count ? 'filled' : ''}`;
+        this.dom.clueSlots.appendChild(slot);
+      }
+
+      this.dom.clueList.innerHTML = '';
+      if (count === 0) {
+        this.dom.clueList.innerHTML = '<p class="empty-note">Explore the grid and walk over glowing relics to collect clues.</p>';
+        return;
+      }
+
+      this.level.clues.forEach((clue) => {
+        if (this.collectedClueIds.has(clue.id)) {
+          const entry = document.createElement('div');
+          entry.className = 'clue-entry';
+          entry.innerHTML = `<strong>${clue.name}</strong>${clue.text}`;
+          this.dom.clueList.appendChild(entry);
+        }
+      });
+    }
+
+    refreshSolverPanel() {
+      const ready = this.allCluesCollected();
+      const solved = this.puzzleSolved;
+
+      this.dom.btnSideVerify.disabled = !ready || solved;
+      this.dom.sideInputX.disabled = solved;
+      this.dom.sideInputY.disabled = solved;
+
+      if (solved) {
+        this.dom.puzzleStatusChip.textContent = 'Portal Unlocked';
+        this.dom.puzzleStatusChip.className = 'status-chip solved';
+        this.dom.solverLockNotice.textContent = `Verified! Head to (${this.level.solution.x}, ${this.level.solution.y}).`;
+        this.dom.solverLockNotice.className = 'solver-notice solved';
+      } else if (ready) {
+        this.dom.puzzleStatusChip.textContent = 'Ready to Solve';
+        this.dom.puzzleStatusChip.className = 'status-chip ready';
+        this.dom.solverLockNotice.textContent = 'All clues gathered! Enter (X, Y) and click Verify.';
+        this.dom.solverLockNotice.className = 'solver-notice unlocked';
+      } else {
+        this.dom.puzzleStatusChip.textContent = 'Searching Clues';
+        this.dom.puzzleStatusChip.className = 'status-chip locked';
+        this.dom.solverLockNotice.textContent = `Collect ${this.level.clues.length - this.collectedClueIds.size} more clue(s) to unlock verification.`;
+        this.dom.solverLockNotice.className = 'solver-notice';
+      }
+
+      const showAttempts = this.attemptsLeft !== null;
+      this.dom.sideAttemptsRow.classList.toggle('hidden', !showAttempts);
+      this.dom.puzzleAttemptsBanner.classList.toggle('hidden', !showAttempts);
+      if (showAttempts) {
+        this.dom.sideAttemptsVal.textContent = String(this.attemptsLeft);
+        this.dom.puzzleAttemptsCount.textContent = String(this.attemptsLeft);
+      }
+    }
+
+    formatTime(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+  }
+
+  // ============================================================================
+  // 11. BOOTSTRAP
+  // ============================================================================
+
+  window.addEventListener('DOMContentLoaded', () => {
+    window.__G0650_GAME__ = new GameEngine();
+  });
+})();
