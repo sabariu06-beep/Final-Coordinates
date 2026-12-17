@@ -1831,3 +1831,86 @@
     }
   }
 
+  // ============================================================================
+  // 9. INPUT MANAGER
+  // ============================================================================
+
+  class InputManager {
+    constructor(canvas, onKeyAction, onCanvasHover, onCanvasClick) {
+      this.keys = new Set();
+      this.canvas = canvas;
+      this.onKeyAction = onKeyAction;
+      this.onCanvasHover = onCanvasHover;
+      this.onCanvasClick = onCanvasClick;
+      this.bindEvents();
+    }
+
+    bindEvents() {
+      window.addEventListener('keydown', (e) => {
+        const tag = e.target && e.target.tagName;
+        const isInputFocused = tag === 'INPUT' || tag === 'TEXTAREA';
+
+        if (isInputFocused) {
+          return;
+        }
+
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+
+        this.keys.add(e.code);
+
+        if (!e.repeat) {
+          this.onKeyAction(e.code);
+        }
+      });
+
+      window.addEventListener('focusin', (e) => {
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') {
+          this.keys.clear();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        this.keys.delete(e.code);
+      });
+
+      window.addEventListener('blur', () => {
+        this.keys.clear();
+      });
+
+      this.canvas.addEventListener('mousemove', (e) => {
+        const pos = this.getCanvasCoords(e);
+        this.onCanvasHover(pos.x, pos.y);
+      });
+
+      this.canvas.addEventListener('mouseleave', () => {
+        this.onCanvasHover(-1, -1);
+      });
+
+      this.canvas.addEventListener('click', (e) => {
+        const pos = this.getCanvasCoords(e);
+        this.onCanvasClick(pos.x, pos.y);
+      });
+    }
+
+    getCanvasCoords(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      const scaleX = this.canvas.width / rect.width;
+      const scaleY = this.canvas.height / rect.height;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+      };
+    }
+
+    isDown(code) {
+      return this.keys.has(code);
+    }
+
+    clearAll() {
+      this.keys.clear();
+    }
+  }
+
