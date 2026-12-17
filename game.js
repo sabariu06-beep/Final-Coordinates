@@ -684,3 +684,67 @@
     },
   };
 
+  // ============================================================================
+  // 2. STORAGE MANAGER (localStorage persistence)
+  // ============================================================================
+
+  class StorageManager {
+    constructor() {
+      this.data = this.load();
+    }
+
+    getDefault() {
+      return {
+        unlockedLevel: 1,
+        completedLevels: {},
+        highScores: {},
+        soundEnabled: true,
+      };
+    }
+
+    load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return this.getDefault();
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.min(5, Math.max(1, Number(parsed.unlockedLevel) || 1)),
+          completedLevels: parsed.completedLevels || {},
+          highScores: parsed.highScores || {},
+          soundEnabled: parsed.soundEnabled !== false,
+        };
+      } catch {
+        return this.getDefault();
+      }
+    }
+
+    save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      } catch {
+        // Ignore storage quota errors safely
+      }
+    }
+
+    recordLevelWin(levelId, score) {
+      this.data.completedLevels[levelId] = true;
+      const prev = this.data.highScores[levelId] || 0;
+      if (score > prev) {
+        this.data.highScores[levelId] = score;
+      }
+      if (levelId >= this.data.unlockedLevel && levelId < LEVEL_DATA.length) {
+        this.data.unlockedLevel = levelId + 1;
+      }
+      this.save();
+    }
+
+    getTotalBestScore() {
+      return Object.values(this.data.highScores).reduce((sum, s) => sum + (Number(s) || 0), 0);
+    }
+
+    setSoundEnabled(enabled) {
+      this.data.soundEnabled = Boolean(enabled);
+      this.save();
+    }
+  }
+
