@@ -748,3 +748,153 @@
     }
   }
 
+  // ============================================================================
+  // 3. AUDIO MANAGER (Procedural Web Audio SFX + Background Adventure Music)
+  // ============================================================================
+
+  class AudioManager {
+    constructor(enabled = true) {
+      this.enabled = enabled;
+      this.ctx = null;
+      this.musicTimer = null;
+      this.musicStep = 0;
+      this.isPlayingMusic = false;
+    }
+
+    ensureContext() {
+      if (!this.enabled) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+
+    setEnabled(val) {
+      this.enabled = Boolean(val);
+      if (!this.enabled) {
+        this.stopMusic();
+      }
+    }
+
+    playTone(freq, duration, type = 'sine', volume = 0.12, delay = 0, slideTo = null) {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.enabled) return;
+
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    playClue() {
+      this.playTone(523.25, 0.11, 'triangle', 0.14, 0);
+      this.playTone(659.25, 0.11, 'triangle', 0.14, 0.07);
+      this.playTone(783.99, 0.14, 'triangle', 0.15, 0.14);
+      this.playTone(1046.5, 0.24, 'sine', 0.13, 0.21);
+    }
+
+    playMarker() {
+      this.playTone(440, 0.08, 'sine', 0.08, 0);
+      this.playTone(587.33, 0.1, 'sine', 0.08, 0.06);
+    }
+
+    playGateUnlock() {
+      this.playTone(220, 0.16, 'sawtooth', 0.09, 0, 330);
+      this.playTone(440, 0.18, 'triangle', 0.12, 0.12);
+      this.playTone(659.25, 0.28, 'triangle', 0.13, 0.22);
+    }
+
+    playCorrect() {
+      this.playTone(523.25, 0.12, 'triangle', 0.15, 0);
+      this.playTone(659.25, 0.12, 'triangle', 0.15, 0.09);
+      this.playTone(783.99, 0.14, 'triangle', 0.15, 0.18);
+      this.playTone(1046.5, 0.35, 'triangle', 0.16, 0.27);
+    }
+
+    playIncorrect() {
+      this.playTone(230, 0.16, 'sawtooth', 0.11, 0, 175);
+      this.playTone(165, 0.25, 'sawtooth', 0.11, 0.13, 120);
+    }
+
+    playHazardHit() {
+      this.playTone(180, 0.14, 'square', 0.13, 0, 75);
+      this.playTone(110, 0.2, 'sawtooth', 0.12, 0.06, 60);
+    }
+
+    playLevelComplete() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
+      const times = [0, 0.1, 0.2, 0.3, 0.45, 0.58];
+      notes.forEach((n, i) => {
+        this.playTone(n, i === notes.length - 1 ? 0.42 : 0.14, 'triangle', 0.14, times[i]);
+      });
+    }
+
+    playVictory() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.51, 1567.98];
+      const times = [0, 0.11, 0.22, 0.33, 0.48, 0.6, 0.74, 0.92];
+      notes.forEach((n, i) => {
+        this.playTone(n, i === notes.length - 1 ? 0.6 : 0.16, 'triangle', 0.15, times[i]);
+      });
+    }
+
+    playClick() {
+      this.playTone(620, 0.05, 'sine', 0.06, 0);
+    }
+
+    startMusic() {
+      if (!this.enabled || this.isPlayingMusic) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      this.isPlayingMusic = true;
+
+      // Gentle atmospheric D-minor/Dorian adventure progression
+      const melody = [
+        293.66, 0, 349.23, 440.0, 392.0, 0, 349.23, 329.63,
+        293.66, 0, 440.0, 523.25, 493.88, 0, 440.0, 392.0,
+      ];
+      const bass = [
+        146.83, 0, 146.83, 0, 174.61, 0, 164.81, 0,
+        146.83, 0, 130.81, 0, 196.0, 0, 164.81, 0,
+      ];
+
+      const stepMs = 270;
+      this.musicTimer = setInterval(() => {
+        if (!this.enabled || !this.isPlayingMusic) return;
+        const idx = this.musicStep % melody.length;
+        if (melody[idx] > 0) {
+          this.playTone(melody[idx], 0.22, 'sine', 0.032, 0);
+        }
+        if (bass[idx] > 0) {
+          this.playTone(bass[idx], 0.34, 'triangle', 0.035, 0);
+        }
+        this.musicStep++;
+      }, stepMs);
+    }
+
+    stopMusic() {
+      this.isPlayingMusic = false;
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
+    }
+  }
+
