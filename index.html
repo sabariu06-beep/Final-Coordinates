@@ -43,3 +43,51 @@
       </div>
     </header>
 
+    <!-- MAIN GAMEPLAY WORKSPACE -->
+    <main id="game-workspace">
+      <!-- LEFT / CENTER: CANVAS & OVERLAYS -->
+      <section id="arena-container">
+        <div id="objective-banner" class="objective-banner">
+          <span class="obj-tag">OBJECTIVE</span>
+          <span id="objective-text">Explore the arena, collect all clues, and solve the final coordinates.</span>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="740" height="540" aria-label="G0650 Final Coordinates Arena"></canvas>
+
+          <!-- SCREEN OVERLAYS (Managed by GameStateManager) -->
+          <!-- 1. MAIN MENU -->
+          <div id="screen-menu" class="overlay-screen active">
+            <div class="menu-card">
+              <div class="menu-badge">ADVENTURE PUZZLE â€¢ ID G0650</div>
+              <img src="assets/compass-emblem.svg" alt="Compass" class="menu-emblem" />
+              <h1>FINAL COORDINATES</h1>
+              <p class="menu-tagline">
+                Explore ancient grid arenas, gather hidden clues, outsmart hazards, and deduce the exact destination before time runs out.
+              </p>
+
+              <div class="menu-summary">
+                <div class="summary-chip">
+                  <span>Unlocked Levels</span>
+                  <strong id="menu-unlocked-count">1 / 5</strong>
+                </div>
+                <div class="summary-chip">
+                  <span>Campaign Best Score</span>
+                  <strong id="menu-total-score">0</strong>
+                </div>
+              </div>
+
+              <div class="menu-actions">
+                <button id="btn-start-game" class="btn btn-primary btn-lg">Start Game</button>
+                <button id="btn-continue-game" class="btn btn-accent btn-lg hidden">Continue</button>
+                <button id="btn-open-levels" class="btn btn-secondary">Level Selection</button>
+              </div>
+
+              <div class="menu-controls-hint">
+                <span><strong>Move:</strong> WASD / Arrow Keys</span>
+                <span><strong>Inspect / Solve:</strong> E or Enter</span>
+                <span><strong>Pause:</strong> P / Esc</span>
+              </div>
+            </div>
+          </div>
+
