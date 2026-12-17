@@ -1051,3 +1051,103 @@
     }
   }
 
+  // ============================================================================
+  // 6. PLAYER CONTROLLER
+  // ============================================================================
+
+  class PlayerController {
+    constructor(grid, spawn) {
+      this.grid = grid;
+      this.reset(spawn);
+    }
+
+    reset(spawn) {
+      const center = this.grid.gridToPixelCenter(spawn.x, spawn.y);
+      this.x = center.px;
+      this.y = center.py;
+      this.radius = this.grid.tileSize * 0.31;
+      this.speed = this.grid.tileSize * 4.7;
+      this.facing = Math.PI / 2; // Facing down initially
+      this.walkPhase = 0;
+      this.isMoving = false;
+      this.invulnTimer = 0;
+      this.dustTimer = 0;
+    }
+
+    getGridPos() {
+      return this.grid.pixelToGrid(this.x, this.y);
+    }
+
+    update(dt, input, openGateSet, particles) {
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      }
+
+      let dx = 0;
+      let dy = 0;
+      if (input.isDown('ArrowLeft') || input.isDown('KeyA')) dx -= 1;
+      if (input.isDown('ArrowRight') || input.isDown('KeyD')) dx += 1;
+      if (input.isDown('ArrowUp') || input.isDown('KeyW')) dy -= 1;
+      if (input.isDown('ArrowDown') || input.isDown('KeyS')) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        this.facing = Math.atan2(dy, dx);
+        this.isMoving = true;
+        this.walkPhase += dt * 13;
+
+        const stepX = dx * this.speed * dt;
+        const stepY = dy * this.speed * dt;
+
+        this.moveAxis(stepX, 0, openGateSet);
+        this.moveAxis(0, stepY, openGateSet);
+
+        this.dustTimer -= dt;
+        if (this.dustTimer <= 0) {
+          this.dustTimer = 0.14;
+          particles.burst(this.x, this.y + this.radius * 0.5, 'rgba(226,232,240,0.45)', 2, 22);
+        }
+      } else {
+        this.isMoving = false;
+      }
+    }
+
+    moveAxis(dx, dy, openGateSet) {
+      const nextX = this.x + dx;
+      const nextY = this.y + dy;
+      if (!this.collidesWithSolid(nextX, nextY, openGateSet)) {
+        this.x = nextX;
+        this.y = nextY;
+      }
+    }
+
+    collidesWithSolid(cx, cy, openGateSet) {
+      const r = this.radius;
+      const minG = this.grid.pixelToGrid(cx - r, cy - r);
+      const maxG = this.grid.pixelToGrid(cx + r, cy + r);
+
+      for (let gy = minG.gy; gy <= maxG.gy; gy++) {
+        for (let gx = minG.gx; gx <= maxG.gx; gx++) {
+          if (this.grid.isTileSolid(gx, gy, openGateSet)) {
+            const tileLeft = this.grid.offsetX + (gx - 1) * this.tileSizeSafe();
+            const tileTop = this.grid.offsetY + (gy - 1) * this.tileSizeSafe();
+            const ts = this.grid.tileSize;
+            const nearestX = Math.max(tileLeft, Math.min(cx, tileLeft + ts));
+            const nearestY = Math.max(tileTop, Math.min(cy, tileTop + ts));
+            const distSq = (cx - nearestX) ** 2 + (cy - nearestY) ** 2;
+            if (distSq < r * r) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    tileSizeSafe() {
+      return this.grid.tileSize;
+    }
+  }
+
