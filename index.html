@@ -143,3 +143,64 @@
             </div>
           </div>
 
+          <!-- 4. PAUSE -->
+          <div id="screen-pause" class="overlay-screen">
+            <div class="modal-card modal-compact">
+              <span class="modal-eyebrow">GAME PAUSED</span>
+              <h2>Expedition Paused</h2>
+              <p class="modal-subtext">Take a moment to review your coordinates or adjust settings.</p>
+              <div class="modal-stack">
+                <button id="btn-pause-resume" class="btn btn-primary btn-lg">Continue</button>
+                <button id="btn-pause-restart" class="btn btn-secondary">Restart Level</button>
+                <button id="btn-pause-sound" class="btn btn-secondary">Sound: On</button>
+                <button id="btn-pause-menu" class="btn btn-danger-outline">Return to Main Menu</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. PUZZLE SOLVING MODAL -->
+          <div id="screen-puzzle" class="overlay-screen">
+            <div class="modal-card modal-puzzle">
+              <div class="modal-header">
+                <div>
+                  <span class="modal-eyebrow">COORDINATE DECODER CONSOLE</span>
+                  <h2 id="puzzle-modal-title">Calculate Final Coordinates</h2>
+                </div>
+                <span id="puzzle-timer-mirror" class="console-timer">02:00</span>
+              </div>
+
+              <div id="puzzle-clues-summary" class="puzzle-clues-summary"></div>
+
+              <div id="puzzle-attempts-banner" class="attempts-banner hidden">
+                Remaining Attempts: <strong id="puzzle-attempts-count">3</strong>
+              </div>
+
+              <div class="decoder-inputs">
+                <div class="coord-stepper">
+                  <label for="modal-input-x">Final X</label>
+                  <div class="stepper-row">
+                    <button type="button" class="step-btn" data-target="x" data-delta="-1">âˆ’</button>
+                    <input type="number" id="modal-input-x" min="1" max="14" value="1" />
+                    <button type="button" class="step-btn" data-target="x" data-delta="1">+</button>
+                  </div>
+                </div>
+                <div class="coord-divider">,</div>
+                <div class="coord-stepper">
+                  <label for="modal-input-y">Final Y</label>
+                  <div class="stepper-row">
+                    <button type="button" class="step-btn" data-target="y" data-delta="-1">âˆ’</button>
+                    <input type="number" id="modal-input-y" min="1" max="10" value="1" />
+                    <button type="button" class="step-btn" data-target="y" data-delta="1">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="modal-puzzle-feedback" class="puzzle-feedback"></div>
+
+              <div class="modal-footer">
+                <button id="btn-puzzle-close" class="btn btn-secondary">Back to Arena</button>
+                <button id="btn-puzzle-submit" class="btn btn-primary btn-lg">Verify Coordinates</button>
+              </div>
+            </div>
+          </div>
+
