@@ -206,3 +206,223 @@ html, body {
   cursor: crosshair;
 }
 
+/* OVERLAY SCREENS */
+.overlay-screen {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 11, 22, 0.84);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 20;
+  overflow-y: auto;
+}
+
+.overlay-screen.active {
+  display: flex;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.menu-card,
+.modal-card {
+  width: 100%;
+  max-width: 510px;
+  background: linear-gradient(160deg, #182542 0%, #10192d 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+.modal-wide {
+  max-width: 660px;
+  text-align: left;
+}
+
+.modal-compact {
+  max-width: 400px;
+}
+
+.menu-badge,
+.modal-eyebrow {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.success-text { color: var(--accent-emerald); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.12); }
+.danger-text { color: var(--accent-rose); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.12); }
+.gold-text { color: var(--accent-gold); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.12); }
+
+.menu-emblem {
+  width: 60px;
+  height: 60px;
+  display: block;
+  margin: 4px auto 8px;
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.35));
+}
+
+.menu-card h1 {
+  font-size: 1.9rem;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #fef08a, #38bdf8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 8px;
+}
+
+.modal-card h2 {
+  font-size: 1.45rem;
+  margin-bottom: 8px;
+  color: #f8fafc;
+}
+
+.menu-tagline,
+.modal-subtext,
+.intro-description {
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  line-height: 1.48;
+  margin-bottom: 14px;
+}
+
+.menu-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.summary-chip {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-chip span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.summary-chip strong {
+  font-size: 1.1rem;
+  color: var(--accent-gold);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.menu-controls-hint {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding-top: 10px;
+}
+
+/* LEVEL SELECT GRID */
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.total-badge,
+.console-timer {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.level-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.level-card.unlocked:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+}
+
+.level-card.locked {
+  opacity: 0.52;
+  filter: grayscale(0.4);
+}
+
+.level-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+}
+
+.level-card-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.level-card-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.level-card-score {
+  font-size: 0.8rem;
+  color: var(--accent-gold);
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.badge-done {
+  color: var(--accent-emerald);
+}
+
